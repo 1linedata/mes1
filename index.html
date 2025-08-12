@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Phân Tích Xu Hướng Cà Phê (Hoàn Chỉnh)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Be Vietnam Pro', sans-serif;
+            background-color: #f8f9fa;
+            color: #343a40;
+        }
+        .tab-active {
+            border-bottom: 3px solid #a67c52;
+            color: #6f4e37;
+            font-weight: 700;
+            background-color: #f1e9e1;
+        }
+        .tab-btn {
+            transition: all 0.3s ease;
+        }
+        .card {
+            background-color: white;
+            border-radius: 16px;
+            box-shadow: 0 8px 24px rgba(149, 157, 165, 0.1);
+            transition: all 0.3s ease;
+            border: 1px solid #e9ecef;
+        }
+        .interactive-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 32px rgba(149, 157, 165, 0.15);
+            cursor: pointer;
+        }
+        .section-title {
+            font-size: 2rem;
+            font-weight: 800;
+            color: #6f4e37;
+            margin-bottom: 2rem;
+            text-align: center;
+        }
+        .icon {
+            font-size: 2.5rem;
+            color: #a67c52;
+        }
+        /* Image Overlay */
+        .image-container {
+            position: relative;
+            overflow: hidden;
+            border-radius: 0.5rem;
+        }
+        .image-overlay {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: linear-gradient(to top, rgba(0,0,0,0.8), transparent);
+            color: white;
+            padding: 2rem 1rem 1rem 1rem;
+            text-align: center;
+            transform: translateY(100%);
+            transition: transform 0.4s ease-in-out;
+        }
+        .image-container:hover .image-overlay {
+            transform: translateY(0);
+        }
+        /* Modal Styles */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0,0,0,0.6);
+            animation: fadeIn 0.3s;
+        }
+        .modal-content {
+            background-color: #fefefe;
+            margin: 5% auto;
+            padding: 2rem;
+            border: 1px solid #888;
+            width: 90%;
+            max-width: 800px;
+            border-radius: 16px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            animation: slideIn 0.4s;
+        }
+        .modal-close {
+            color: #aaa;
+            float: right;
+            font-size: 28px;
+            font-weight: bold;
+            transition: color 0.3s ease;
+        }
+        .modal-close:hover,
+        .modal-close:focus {
+            color: black;
+            text-decoration: none;
+            cursor: pointer;
+        }
+        @keyframes fadeIn { from {opacity: 0;} to {opacity: 1;} }
+        @keyframes slideIn { from {transform: translateY(-50px);} to {transform: translateY(0);} }
+
+        /* Diagram Styles */
+        .diagram-container { display: flex; flex-direction: column; align-items: center; }
+        .diagram-node { background-color: #f1e9e1; border: 2px solid #d4bda5; border-radius: 12px; padding: 1rem 1.5rem; text-align: center; min-width: 200px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
+        .diagram-node.root { background-color: #6f4e37; color: white; border-color: #6f4e37; }
+        .diagram-children { display: flex; flex-wrap: wrap; justify-content: center; gap: 2rem; margin-top: 2rem; position: relative; }
+        .diagram-children::before { content: ''; position: absolute; top: -1rem; left: 50%; transform: translateX(-50%); width: 2px; height: 1rem; background-color: #d4bda5; }
+        .diagram-child { display: flex; flex-direction: column; align-items: center; position: relative; }
+        .diagram-child::before { content: ''; position: absolute; top: -1rem; left: 50%; transform: translateX(-50%); width: 2px; height: 1rem; background-color: #d4bda5; }
+        .diagram-child-branch::before { content: ''; position: absolute; top: -1rem; left: 0; right: 0; height: 2px; background-color: #d4bda5; }
+        /* Gantt Chart Styles */
+        .gantt-container { display: grid; grid-template-columns: 150px 1fr; gap: 1rem; }
+        .gantt-header { display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; font-weight: 600; padding: 0.5rem 0; }
+        .gantt-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; padding: 10px 0; }
+        .gantt-bar { background: linear-gradient(90deg, #a67c52, #d4bda5); border-radius: 8px; padding: 0.5rem; color: white; font-weight: 500; font-size: 0.875rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+        .gantt-task-name { font-weight: 600; display: flex; align-items: center; }
+        /* Flowchart Styles */
+        .flowchart-container { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.5rem; }
+        .flowchart-step { background-color: #fff; border: 2px solid #e9ecef; padding: 1rem; border-radius: 12px; text-align: center; }
+        .flowchart-arrow { font-size: 2rem; color: #a67c52; }
+    </style>
+</head>
+<body class="p-4 md:p-6">
+
+    <div class="max-w-screen-xl mx-auto">
+        <!-- Header -->
+        <header class="text-center mb-10">
+            <h1 class="text-4xl md:text-5xl font-extrabold text-[#6f4e37]">Dashboard Chiến Lược Cà Phê U30+</h1>
+            <p class="text-xl mt-3 text-gray-500">Phân tích trực quan và kế hoạch hành động</p>
+        </header>
+
+        <!-- Tabs -->
+        <div class="mb-8 bg-white rounded-xl shadow-sm p-2">
+            <nav class="flex flex-wrap justify-center" id="tab-nav">
+                <button class="tab-btn tab-active py-3 px-5 rounded-lg flex items-center gap-2" data-tab="market-research"><i class="ph-bold ph-magnifying-glass"></i>Nghiên Cứu Thị Trường</button>
+                <button class="tab-btn py-3 px-5 rounded-lg flex items-center gap-2" data-tab="dashboard"><i class="ph-bold ph-chart-pie-slice"></i>Dashboard</button>
+                <button class="tab-btn py-3 px-5 rounded-lg flex items-center gap-2" data-tab="strategy"><i class="ph-bold ph-git-fork"></i>Sơ Đồ Chiến Lược</button>
+                <button class="tab-btn py-3 px-5 rounded-lg flex items-center gap-2" data-tab="action-plan"><i class="ph-bold ph-calendar-check"></i>Kế Hoạch Triển Khai</button>
+                <button class="tab-btn py-3 px-5 rounded-lg flex items-center gap-2" data-tab="analysis"><i class="ph-bold ph-chart-bar"></i>Phân Tích & Quy Trình</button>
+            </nav>
+        </div>
+
+        <!-- Tab Content -->
+        <main id="tab-content">
+            <!-- Market Research -->
+            <div id="market-research" class="tab-pane active">
+                <h2 class="section-title">Phân Tích Chuyên Sâu Thị Trường Cà Phê U30+</h2>
+                <div class="space-y-8">
+                    <!-- Section 1 -->
+                    <div class="card p-6">
+                        <h3 class="text-2xl font-bold text-[#6f4e37] mb-4">Phần 1: Chuyển Dịch Văn Hóa – Việt Nam Đón Nhận Làn Sóng Cà Phê Thứ Ba</h3>
+                        <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+                            <div class="interactive-card bg-gray-50 p-4 rounded-lg" data-title="Từ Hàng Hóa đến Nghệ Thuật" data-content="<strong>Phong trào Toàn cầu:</strong> Khái niệm 'Làn sóng Cà phê Thứ Ba' mô tả một phong trào coi cà phê như một sản phẩm thủ công nghệ thuật, tương tự như rượu vang hay bia thủ công. Làn sóng này nhấn mạnh vào chất lượng, nguồn gốc và toàn bộ hành trình 'từ nông trại đến tách cà phê'.<br><br><strong>Sự Tiếp Nhận Độc Đáo tại Việt Nam:</strong> Phân tích cách xu hướng toàn cầu này biểu hiện tại Việt Nam cho thấy một sự chuyển dịch chiến lược. Mặc dù là nhà sản xuất cà phê lớn thứ hai thế giới, danh tiếng của Việt Nam chủ yếu được xây dựng trên hạt Robusta sản xuất hàng loạt. Làn sóng Thứ Ba đại diện cho một bước ngoặt hướng tới các sản phẩm có giá trị gia tăng như cà phê đặc sản (specialty coffee).<br><br><strong>Sự Trỗi Dậy của Cà Phê Đặc Sản:</strong> Cốt lõi của phong trào này là các nguyên tắc của cà phê đặc sản. Để được công nhận là 'specialty', hạt cà phê phải đạt điểm thử nếm (cupping score) từ 80 trở lên theo thang điểm của Hiệp hội Cà phê Đặc sản (SCA).">
+                                <h4 class="font-semibold text-lg">1.1. Từ Hàng Hóa đến Nghệ Thuật</h4>
+                                <p class="text-sm text-gray-600">Định nghĩa Làn sóng Thứ Ba trong bối cảnh Việt Nam.</p>
+                            </div>
+                             <div class="interactive-card bg-gray-50 p-4 rounded-lg" data-title="Sự Tiến Hóa của Khẩu Vị" data-content="<strong>'Gu' Truyền thống của Người Việt:</strong> Khẩu vị cà phê truyền thống của người Việt Nam có xu hướng ưa chuộng vị đậm, đắng và mạnh mẽ, thường được chiết xuất từ hạt Robusta rang đậm và pha bằng phin.<br><br><strong>Sự Chuyển Dịch Khẩu Vị của Nhóm U30+:</strong> Phân tích cho thấy nhóm người tiêu dùng sành điệu từ 30 tuổi trở lên đang dần vượt ra khỏi hồ sơ hương vị truyền thống này. Họ đang phát triển một sự đánh giá cao đối với các nốt hương phức tạp có trong cà phê đặc sản, chẳng hạn như độ chua sáng (acidity), hương hoa và đặc tính trái cây của hạt Arabica rang nhạt.<br><br><strong>Vai Trò của Kỹ Thuật Rang:</strong> Ngành cà phê đặc sản đã chuyển từ rang đậm (thường dùng để che giấu các khuyết điểm) sang rang nhạt hoặc rang vừa. Kỹ thuật rang nhẹ hơn là điều cần thiết để bảo tồn các hương vị độc đáo, đặc trưng của từng vùng trồng.">
+                                <h4 class="font-semibold text-lg">1.2. Sự Tiến Hóa của Khẩu Vị</h4>
+                                <p class="text-sm text-gray-600">Từ 'Đậm-Đắng' đến sự phức hợp tinh tế.</p>
+                            </div>
+                             <div class="interactive-card bg-gray-50 p-4 rounded-lg" data-title="Câu Chuyện Đằng Sau Tách Cà Phê" data-content="<strong>Truy Xuất Nguồn Gốc và Minh Bạch:</strong> Một trong những đặc điểm nổi bật nhất của Làn sóng Thứ Ba là tầm quan trọng ngày càng tăng của việc biết rõ nguồn gốc cà phê—chi tiết đến từng nông trại hoặc vùng trồng cụ thể. Đối với người tiêu dùng sành điệu, đây không chỉ là việc mua một sản phẩm, mà là mua cả câu chuyện đằng sau nó.<br><br><strong>Tiêu Dùng Có Đạo Đức:</strong> Nhóm nhân khẩu học U30+, thường có nhận thức toàn cầu cao hơn và tài chính ổn định hơn, ngày càng sẵn sàng trả giá cao hơn cho các sản phẩm được cung ứng có đạo đức và thân thiện với môi trường.<br><br><strong>Thương Mại Trực Tiếp như một Câu Chuyện:</strong> Mô hình 'Thương mại Trực tiếp' (Direct Trade), trong đó các nhà rang xay xây dựng mối quan hệ trực tiếp với nông dân, đang trở nên phổ biến. Mô hình này không chỉ đảm bảo chất lượng cao hơn mà còn tạo ra một câu chuyện tiếp thị mạnh mẽ.">
+                                <h4 class="font-semibold text-lg">1.3. Sức Mạnh của Nguồn Gốc</h4>
+                                <p class="text-sm text-gray-600">Câu chuyện đằng sau tách cà phê và tiêu dùng có đạo đức.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Section 2 -->
+                    <div class="card p-6">
+                        <h3 class="text-2xl font-bold text-[#6f4e37] mb-4">Phần 2: Hiện Tượng Barista Tại Gia – Phân Tích Thiết Bị và Nghi Thức</h3>
+                        <div class="grid md:grid-cols-2 lg:grid-cols-2 gap-4">
+                            <div class="interactive-card bg-gray-50 p-4 rounded-lg" data-title="Quán Cà Phê Tại Gia như một Tuyên Ngôn Lối Sống" data-content="<strong>Động Lực Pha Chế Tại Nhà:</strong> Phân tích các yếu tố thúc đẩy sự chuyển dịch sang pha chế tại nhà cho thấy nó không chỉ đơn thuần là để tiết kiệm chi phí. Thay vào đó, nó được thúc đẩy bởi mong muốn đạt được một trải nghiệm cà phê vượt trội và được cá nhân hóa.<br><br><strong>Các động lực chính bao gồm:</strong><br><strong>Kiểm Soát Chất Lượng:</strong> Khả năng kiểm soát mọi biến số trong quá trình pha chế—từ độ tươi của hạt, kích thước xay, nhiệt độ nước, đến thời gian ủ.<br><strong>Cá Nhân Hóa & Thử Nghiệm:</strong> Sự tự do thử nghiệm các loại hạt, cài đặt xay và phương pháp pha chế khác nhau để tìm ra hương vị phù hợp nhất với sở thích cá nhân.<br><strong>Nghi Thức như một Trải Nghiệm:</strong> Bản thân hành động pha chế được xem như một quá trình thiền định, trị liệu và thú vị—một hình thức 'sống chậm' giúp thoát khỏi nhịp sống hối hả.">
+                                <h4 class="font-semibold text-lg">2.1. Tuyên Ngôn Lối Sống</h4>
+                                <p class="text-sm text-gray-600">Động lực và ý nghĩa của việc pha chế tại nhà.</p>
+                            </div>
+                            <div class="interactive-card bg-gray-50 p-4 rounded-lg" data-title="Bộ Dụng Cụ của Người Sành Sỏi: Một Kho Vũ Khí Pha Chế" data-content="Lựa chọn thiết bị pha chế không chỉ là một quyết định thực dụng mà còn là một hình thức thể hiện bản sắc và tín hiệu cộng đồng. Một bộ dụng cụ của barista tại gia—dù là V60 hay máy pha espresso Breville—cho thấy họ thuộc 'bộ lạc' nào trong cộng đồng.<br><br><strong>Sự Thống Trị của Pha Chế Thủ Công:</strong><br>- <i>Pour-Over (V60, Chemex):</i> Được đánh giá cao vì khả năng tạo ra một tách cà phê 'sạch', làm nổi bật các hương vị tinh tế. Phễu Hario V60 đặc biệt mang tính biểu tượng.<br>- <i>Ngâm Ủ (AeroPress, French Press):</i> AeroPress được ưa chuộng vì tính linh hoạt và di động. French Press lại được yêu thích vì cho ra một ly cà phê có 'thể chất' (body) dày.<br><br><strong>Khát Vọng Sở Hữu Máy Pha Espresso Tại Gia:</strong> Có một xu hướng ngày càng tăng trong việc đầu tư vào các máy pha espresso bán tự động chất lượng cao cho gia đình. Các thương hiệu như Breville (đặc biệt là model Barista Express 870) và De'Longhi là những lựa chọn phổ biến.<br><br><strong>Phụ Kiện Thiết Yếu:</strong><br>- Máy Xay Cối Xay (Burr Grinder)<br>- Cân Chính Xác<br>- Ấm Cổ Ngỗng/Kiểm Soát Nhiệt Độ">
+                                <h4 class="font-semibold text-lg">2.2. Kho Vũ Khí Pha Chế</h4>
+                                <p class="text-sm text-gray-600">Phân tích các loại thiết bị và phụ kiện phổ biến.</p>
+                            </div>
+                        </div>
+                    </div>
+                     <!-- Section 3 -->
+                    <div class="card p-6">
+                        <h3 class="text-2xl font-bold text-[#6f4e37] mb-4">Phần 3: Nguồn Cung và Lựa Chọn – Sở Thích và Hành Vi Mua Sắm</h3>
+                         <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+                            <div class="interactive-card bg-gray-50 p-4 rounded-lg" data-title="Sự Phục Hưng của Cà Phê Việt Nam" data-content="<strong>Niềm Tự Hào về Arabica Địa Phương:</strong> Có một nhu cầu đáng kể và ngày càng tăng đối với cà phê Arabica chất lượng cao của Việt Nam. Các vùng trọng điểm bao gồm Cầu Đất, Đà Lạt (Lâm Đồng) và Sơn La & Tây Bắc.<br><br><strong>Sự Trỗi Dậy của Fine Robusta:</strong> Việt Nam đang đi đầu trong việc nâng tầm loại hạt đặc trưng của mình. 'Fine Robusta' là thuật ngữ chỉ những hạt Robusta được trồng, thu hoạch và chế biến với sự chăm sóc tỉ mỉ tương tự như Arabica đặc sản. Kết quả là một tách cà phê sạch hơn, phức tạp hơn, thách thức những định kiến cũ.<br><br><strong>Chế Biến Sáng Tạo:</strong> Người tiêu dùng sành sỏi có kiến thức và tìm kiếm các loại hạt đã trải qua các phương pháp chế biến cụ thể như Chế biến Mật ong (Honey Process) hoặc Chế biến Tự nhiên (Natural Process).">
+                                <h4 class="font-semibold text-lg">3.1. Tôn Vinh Hạt Cà Phê Nội Địa</h4>
+                                <p class="text-sm text-gray-600">Sự trỗi dậy của Arabica Việt và Fine Robusta.</p>
+                            </div>
+                             <div class="interactive-card bg-gray-50 p-4 rounded-lg" data-title="Khẩu Vị Toàn Cầu: Sức Hấp Dẫn của Cà Phê Nhập Khẩu" data-content="Người sành điệu U30+ không giới hạn bản thân trong các loại hạt địa phương. Họ tích cực tìm kiếm và mua các loại cà phê đơn nguồn nhập khẩu từ các vùng nổi tiếng trên thế giới để khám phá một phổ hương vị rộng lớn hơn.<br><br><strong>Các Nguồn Gốc Nhập Khẩu Chính:</strong><br>- <strong>Ethiopia:</strong> Được tôn vinh là nơi khai sinh của cà phê, được đánh giá cao vì các nốt hương hoa, giống trà và cam quýt.<br>- <strong>Colombia:</strong> Nổi tiếng với việc sản xuất các loại cà phê cân bằng, sạch và ngọt ngào.<br>- <strong>Brazil:</strong> Thường gắn liền với hồ sơ hương vị hạt dẻ, sô cô la và độ chua thấp.<br><br><strong>Thử Nếm So Sánh:</strong> Hành động thử nếm một ly Arabica Cầu Đất bên cạnh một ly cà phê Colombia hoặc Ethiopia là một phần của hành trình học hỏi của những người tiêu dùng này.">
+                                <h4 class="font-semibold text-lg">3.2. Khám Phá Hương Vị Thế Giới</h4>
+                                <p class="text-sm text-gray-600">Sức hấp dẫn của cà phê đơn nguồn nhập khẩu.</p>
+                            </div>
+                             <div class="interactive-card bg-gray-50 p-4 rounded-lg" data-title="Hành Trình Mua Sắm Hiện Đại" data-content="Hành vi mua sắm của nhóm người tiêu dùng U30+ được thúc đẩy bởi một cuộc tìm kiếm không ngừng cho 'sự mới lạ về cảm quan' và 'vốn kiến thức'.<br><br><strong>Vai Trò Trung Tâm của các Nhà Rang Xay Địa Phương:</strong> Nguồn cung cấp chính cho hạt cà phê tươi, chất lượng cao là các nhà rang xay cà phê đặc sản địa phương. Họ không chỉ là nhà cung cấp; họ là những người giám tuyển, nhà giáo dục và trung tâm cộng đồng.<br><br><strong>Các Kênh Mua Hàng:</strong><br>- Bán Hàng Trực Tuyến Trực Tiếp từ website/MXH của nhà rang.<br>- Nền Tảng Thương Mại Điện Tử (Shopee).<br>- Mua Trực Tiếp tại Quán Cà Phê/Xưởng Rang.<br><br><strong>Tiêu Chí Mua Hàng Chính:</strong> nguồn gốc, giống cây, phương pháp chế biến, độ cao, ghi chú hương vị (tasting notes), và quan trọng nhất là <strong>ngày rang</strong>.">
+                                <h4 class="font-semibold text-lg">3.3. Từ Nhà Rang đến Tận Nhà</h4>
+                                <p class="text-sm text-gray-600">Phân tích hành vi và kênh mua sắm.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Section 4 -->
+                    <div class="card p-6">
+                        <h3 class="text-2xl font-bold text-[#6f4e37] mb-4">Phần 4: Cộng Đồng, Giáo Dục và Triển Vọng</h3>
+                        <div class="grid md:grid-cols-2 lg:grid-cols-2 gap-4">
+                            <div class="interactive-card bg-gray-50 p-4 rounded-lg" data-title="Người Sành Sỏi Kết Nối: Hệ Sinh Thái Kỹ Thuật Số và Vật Lý" data-content="<strong>Cộng Đồng Trực Tuyến:</strong> Các nhóm Facebook (ví dụ: 'Hội những người yêu cà phê specialty Việt Nam') và các diễn đàn trực tuyến rất quan trọng cho việc trao đổi kiến thức, mua bán thiết bị, và giải quyết các vấn đề pha chế.<br><br><strong>Người Có Ảnh Hưởng và Người Sáng Tạo Nội Dung:</strong> Các kênh YouTube, Blog và Instagram chuyên đánh giá hạt cà phê, trình diễn kỹ thuật pha chế có ảnh hưởng lớn trong việc phổ biến kiến thức.<br><br><strong>Sự Bùng Nổ của các Workshop:</strong> Có một xu hướng mạnh mẽ của những người đam mê tham dự các workshop để chính thức hóa kỹ năng của họ, từ các lớp học pha chế (Pour-Over, AeroPress) đến các khóa đào tạo cảm quan và thử nếm (cupping) chuyên sâu.">
+                                <h4 class="font-semibold text-lg">4.1. Hệ Sinh Thái Kết Nối</h4>
+                                <p class="text-sm text-gray-600">Vai trò của cộng đồng online và các workshop.</p>
+                            </div>
+                             <div class="interactive-card bg-gray-50 p-4 rounded-lg" data-title="Quỹ Đạo Tương Lai và Khuyến Nghị Chiến Lược" data-content="<strong>Các Xu Hướng Mới Nổi:</strong><br>- <i>Siêu Chuyên Môn Hóa:</i> Tập trung nhiều hơn vào các giống hiếm (Gesha), các phương pháp chế biến lên men kỵ khí và các lô cà phê siêu nhỏ (micro-lot).<br>- <i>Fine Robusta Trở Thành Xu Hướng Chủ Đạo:</i> Fine Robusta sẽ chuyển từ một sản phẩm ngách thành một danh mục được tôn vinh rộng rãi hơn.<br>- <i>Bền Vững như một Tiêu Chuẩn:</i> Các chứng nhận về đạo đức và môi trường sẽ dần trở thành một kỳ vọng cơ bản.<br><br><strong>Khuyến Nghị Chiến Lược cho Doanh Nghiệp:</strong><br>- <i>Đối với Nhà Rang Xay:</i> Tập trung vào việc giám tuyển và kể chuyện. Cung cấp các dịch vụ đăng ký theo tháng. Tổ chức các sự kiện giáo dục.<br>- <i>Đối với Nhà Cung Cấp Thiết Bị:</i> Tiếp thị sản phẩm dựa trên lối sống. Tạo nội dung giáo dục chất lượng cao. Hợp tác với những người có ảnh hưởng.<br>- <i>Đối với Quán Cà Phê:</i> Định vị quán như một 'nơi thứ ba' để khám phá, nơi khách hàng có thể thử những loại hạt hiếm và kỹ thuật mới.">
+                                <h4 class="font-semibold text-lg">4.2. Triển Vọng Tương Lai</h4>
+                                <p class="text-sm text-gray-600">Các xu hướng mới và khuyến nghị chiến lược.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dashboard -->
+            <div id="dashboard" class="tab-pane hidden">
+                <h2 class="section-title">Dashboard Tổng Quan</h2>
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="lg:col-span-2 card p-6">
+                        <h3 class="font-bold text-xl mb-4 text-center text-[#6f4e37]">Giá Trung Bình Các Loại Hạt Phổ Biến (VND/250g)</h3>
+                        <canvas id="coffeePriceChart"></canvas>
+                    </div>
+                    <div class="card p-6 flex flex-col justify-center">
+                        <h3 class="font-bold text-xl mb-4 text-center text-[#6f4e37]">Kênh Mua Hàng</h3>
+                        <canvas id="channelsChart"></canvas>
+                    </div>
+                </div>
+                
+                <!-- Image Gallery Section -->
+                <div class="mt-8">
+                    <h3 class="font-bold text-2xl mb-6 text-center text-[#6f4e37]">Ra Mắt Sản Phẩm Mới: Dòng Aromatico</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div class="card p-2 image-container">
+                            <img src="https://baserow-backend-production20240528124524339000000001.s3.amazonaws.com/user_files/Ro86fzEldAjuVvDUH4KrEDhMheNZfAAo_ad8818daa0b2fe510747e356d5b8496901e59044b606b7b8ea339132d65b1ca2.png" alt="Bao bì sản phẩm Aromatico" class="rounded-lg w-full h-auto object-cover aspect-square">
+                            <div class="image-overlay">
+                                <h4 class="font-bold text-lg">Thiết Kế Tinh Tế</h4>
+                                <p class="text-sm">Bao bì "biết nói", thể hiện trọn vẹn câu chuyện bên trong.</p>
+                            </div>
+                        </div>
+                        <div class="card p-2 image-container">
+                            <img src="https://baserow-backend-production20240528124524339000000001.s3.amazonaws.com/user_files/78LepTJB8DIjqubcJOck0LsvKChAj0W4_1a61fd5b0f80fbdd0fb8427a46d1466209097347a1e7bfc8ffbe2b6de8a0e14a.png" alt="Linh vật thương hiệu Aromatico" class="rounded-lg w-full h-auto object-cover aspect-square">
+                            <div class="image-overlay">
+                                <h4 class="font-bold text-lg">Nàng Thơ Aromatico</h4>
+                                <p class="text-sm">Linh hồn của dòng sản phẩm, hiện thân của hương thơm tinh khiết.</p>
+                            </div>
+                        </div>
+                        <div class="card p-2 image-container">
+                            <img src="https://baserow-backend-production20240528124524339000000001.s3.amazonaws.com/user_files/4Iz2IxLtCxxHwW7QIrQaIdoY3h938bkF_c5cef11ab8075a8fe20fd7850f3d01db411822ef22992184f5d81f4f4f34d362.png" alt="Linh vật Aromatico cầm quả cherry" class="rounded-lg w-full h-auto object-cover aspect-square">
+                             <div class="image-overlay">
+                                <h4 class="font-bold text-lg">Nguồn Cảm Hứng</h4>
+                                <p class="text-sm">Từ những quả cherry chín mọng, được tuyển chọn kỹ lưỡng.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Brand Story Section -->
+                <div class="mt-8 card p-8">
+                    <h3 class="font-bold text-2xl mb-4 text-center text-[#6f4e37]">Câu Chuyện Thương Hiệu: Nàng Thơ Aromatico</h3>
+                    <div class="text-lg text-center text-gray-700 leading-relaxed max-w-3xl mx-auto">
+                        <p class="mb-4">Trên những triền đồi cao nguyên lộng gió, nơi sương sớm ôm ấp từng búp trà và hoa cà phê, có một nàng thơ tên là <strong>Aromatico</strong>. Nàng không phải là một nhân vật hữu hình, mà là linh hồn của hương thơm, là hiện thân của tất cả những gì trong trẻo và tinh tuý nhất của đất trời.</p>
+                        <p class="mb-4">Aromatico được sinh ra từ hương hoa nhài thanh khiết, lớn lên cùng vị ngọt của mật ong hoang dã và mang trong mình sự thanh lịch của trà cam bergamot. Nàng là người đi khắp các nông trại, tự tay chọn lựa những quả cherry chín đỏ mọng nhất, những hạt cà phê chứa đựng trọn vẹn câu chuyện của vùng đất nơi chúng được sinh ra.</p>
+                        <p>Với kỹ thuật rang <strong>"Fast & Light"</strong>, chúng tôi không cố gắng thay đổi, mà chỉ đơn thuần trở thành người kể lại câu chuyện của Aromatico - một câu chuyện về hương thơm nguyên bản, về một ly cà phê trong trẻo, đánh thức mọi giác quan. Mỗi túi cà phê Aromatico trao tay bạn, là một lời mời gọi đến với thế giới của Nàng Thơ, nơi cà phê không chỉ là một thức uống, mà là một tác phẩm nghệ thuật của hương thơm.</p>
+                    </div>
+                </div>
+
+                <!-- Video Section -->
+                <div class="mt-8 card p-6">
+                    <h3 class="font-bold text-2xl mb-6 text-center text-[#6f4e37]">Trải Nghiệm Cà Phê Tại Gia</h3>
+                    <div class="mx-auto w-full max-w-sm">
+                        <div class="relative" style="padding-bottom: 177.77%; height: 0;">
+                            <iframe class="absolute top-0 left-0 w-full h-full rounded-xl shadow-lg" src="https://www.youtube.com/embed/Fv1CIfOstRg" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-8">
+                    <h3 class="font-bold text-2xl mb-6 text-center text-[#6f4e37]">5 Nguyên Tắc Vàng</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-5" id="golden-rules">
+                        <div class="card interactive-card p-5 text-center" data-title="1. Minh Bạch Tuyệt Đối" data-content="Khách hàng U30+ không mua cà phê, họ mua câu chuyện và sự tin tưởng. Mọi thông tin về hạt cà phê (vùng trồng, trạm sơ chế, độ cao, tên người nông dân nếu có) phải được công khai và dễ dàng truy cập. Đây là nền tảng của lòng trung thành."><i class="ph-bold ph-detective icon mb-2"></i><h4 class="font-bold text-lg">Minh Bạch Tuyệt Đối</h4></div>
+                        <div class="card interactive-card p-5 text-center" data-title="2. Ngày Rang > Hạn Sử Dụng" data-content="Cộng đồng này hiểu rõ tầm quan trọng của độ tươi. Luôn in <strong>ngày rang</strong> to, rõ trên bao bì. Truyền thông rằng cà phê ngon nhất trong khoảng 4-30 ngày sau khi rang để định vị thương hiệu là chuyên gia về chất lượng."><i class="ph-bold ph-calendar-plus icon mb-2"></i><h4 class="font-bold text-lg">Ngày Rang > HSD</h4></div>
+                        <div class="card interactive-card p-5 text-center" data-title="3. Hương Vị > Độ Đậm" data-content="Từ bỏ cuộc chiến về 'độ đậm'. Mục tiêu của bạn là tạo ra một ly cà phê <strong>trong trẻo, phức hợp và có hậu vị ngọt ngào</strong>. Giáo dục khách hàng về sự khác biệt giữa 'đậm' (do cháy) và 'body' (độ đậm đà, kết cấu trong miệng)."><i class="ph-bold ph-flower-lotus icon mb-2"></i><h4 class="font-bold text-lg">Hương Vị > Độ Đậm</h4></div>
+                        <div class="card interactive-card p-5 text-center" data-title="4. Người Dẫn Dắt" data-content="Đừng chỉ bán hàng, hãy là người hướng dẫn. Mỗi sản phẩm bán ra phải kèm theo thông tin, kiến thức giúp khách hàng pha ngon hơn và hiểu sâu hơn về những gì họ đang uống. Cung cấp công thức pha gợi ý và mã QR dẫn đến video hướng dẫn."><i class="ph-bold ph-books icon mb-2"></i><h4 class="font-bold text-lg">Người Dẫn Dắt</h4></div>
+                        <div class="card interactive-card p-5 text-center" data-title="5. Cầu Nối Văn Hóa" data-content="Tận dụng thế mạnh 'trải nghiệm châu Âu'. Định vị mình là cầu nối, mang kỹ thuật rang tinh tế của châu Âu để khám phá và làm nổi bật những nốt hương tiềm ẩn trong hạt cà phê Việt Nam và thế giới."><i class="ph-bold ph-bridge icon mb-2"></i><h4 class="font-bold text-lg">Cầu Nối Văn Hóa</h4></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Strategy Diagram -->
+            <div id="strategy" class="tab-pane hidden">
+                <h2 class="section-title">Sơ Đồ Cây Chiến Lược</h2>
+                <div class="card p-8">
+                    <div class="diagram-container">
+                        <div class="diagram-node root interactive-card" data-title="Triết Lý Cốt Lõi" data-content="Chuyển mình từ 'một nhà rang xay phong cách châu Âu' thành <strong>'Người tuyển chọn và chế tác trải nghiệm cà phê đặc sản, lấy cảm hứng từ kỹ thuật châu Âu để tôn vinh hương vị Việt và thế giới, dành cho cộng đồng sành sỏi tại Việt Nam.'</strong> Mọi cải tiến đều xoay quanh triết lý này.">
+                            <h3 class="font-bold text-lg">Triết Lý Cốt Lõi</h3>
+                            <p class="text-sm">Người tuyển chọn & chế tác trải nghiệm cà phê</p>
+                        </div>
+                        <div class="diagram-children">
+                            <div class="diagram-child diagram-child-branch interactive-card" data-title="Dòng 'HOMELAND' (Quê Hương)" data-content="<strong>Đối tượng:</strong> Hạt Arabica Việt Nam chất lượng cao từ Cầu Đất, Sơn La.<br><strong>Mục tiêu:</strong> Rang Omni-roast (dùng cho cả Filter và Espresso), mức Medium-Light.<br><strong>Kết quả:</strong> Ly cà phê cân bằng giữa vị ngọt caramel, body vừa phải và vị chua thanh của hoa quả. Rất hợp gu người Việt bắt đầu uống specialty coffee.">
+                                <div class="diagram-node"><h4 class="font-bold">Dòng "HOMELAND"</h4><p class="text-sm">Tôn vinh hạt Việt (Cầu Đất, Sơn La)</p></div>
+                            </div>
+                             <div class="diagram-child diagram-child-branch interactive-card" data-title="Dòng 'EXPLORER' (Khám Phá)" data-content="<strong>Đối tượng:</strong> Hạt cà phê nhập khẩu nổi tiếng (VD: Ethiopia, Colombia).<br><strong>Mục tiêu:</strong> Làm nổi bật hương hoa quả đặc trưng, rang Light.<br><strong>Kết quả:</strong> Ly cà phê có body mỏng, trong như trà, acid sáng rực, hương hoa quả rất rõ ràng. Đây là sản phẩm dành cho người sành sỏi.">
+                                <div class="diagram-node"><h4 class="font-bold">Dòng "EXPLORER"</h4><p class="text-sm">Khám phá hạt thế giới (Ethiopia, Colombia)</p></div>
+                            </div>
+                             <div class="diagram-child diagram-child-branch interactive-card" data-title="Dòng 'INNOVATOR' (Sáng Tạo)" data-content="<strong>Đối tượng:</strong> Fine Robusta hoặc các mẻ Blend đặc biệt.<br><strong>Mục tiêu:</strong> Profile rang sẽ tùy biến để tối ưu vị ngọt, giảm vị gắt và tạo ra những hương vị độc đáo, phá cách.">
+                                <div class="diagram-node"><h4 class="font-bold">Dòng "INNOVATOR"</h4><p class="text-sm">Sáng tạo với Fine Robusta & Blend</p></div>
+                            </div>
+                        </div>
+                         <div class="diagram-children mt-12">
+                            <div class="diagram-child diagram-child-branch interactive-card" data-title="Dự Án 'Tasting Box - Hộp Cà Phê Khám Phá'" data-content="<strong>Mô tả:</strong> Tạo ra một sản phẩm gồm 3-4 gói cà phê nhỏ (50-70g mỗi gói), bao gồm các loại hạt khác nhau từ dòng Homeland và Explorer.<br><strong>Mục tiêu:</strong> Giúp khách hàng mới trải nghiệm nhiều hương vị mà không cần mua gói lớn. Đây là sản phẩm 'phễu' cực kỳ hiệu quả để thu hút và giáo dục khách hàng.">
+                                <div class="diagram-node"><h4 class="font-bold">Dự Án "Tasting Box"</h4><p class="text-sm">Sản phẩm phễu, giúp khách hàng khám phá</p></div>
+                            </div>
+                             <div class="diagram-child diagram-child-branch interactive-card" data-title="Gói Đăng Ký Của Nhà Rang Xay" data-content="<strong>Mô tả:</strong> Tạo một gói đăng ký trả tiền hàng tháng. Mỗi tháng, khách hàng sẽ tự động nhận được một loại cà phê do chính nhà rang xay lựa chọn (thường là một loại mới hoặc độc đáo nhất tháng đó).<br><strong>Mục tiêu:</strong> Tạo nguồn thu nhập ổn định, xây dựng một nhóm khách hàng trung thành tuyệt đối và giảm chi phí marketing.">
+                                <div class="diagram-node"><h4 class="font-bold">Gói Đăng Ký</h4><p class="text-sm">Xây dựng khách hàng trung thành</p></div>
+                            </div>
+                             <div class="diagram-child diagram-child-branch interactive-card" data-title="Workshop Online 'Đồng Hành Cùng Barista Tại Gia'" data-content="<strong>Mô tả:</strong> Tổ chức một buổi workshop online (qua Zoom/Google Meet) miễn phí mỗi quý cho những khách hàng đã mua hàng. Chủ đề: 'Hỏi đáp cùng nhà rang xay', 'Cách dial-in một loại cà phê mới', 'So sánh V60 và AeroPress'.<br><strong>Mục tiêu:</strong> Xây dựng cộng đồng, khẳng định vị thế chuyên gia và tạo sự gắn kết sâu sắc với thương hiệu.">
+                                <div class="diagram-node"><h4 class="font-bold">Workshop Online</h4><p class="text-sm">Xây dựng cộng đồng, khẳng định chuyên môn</p></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Action Plan -->
+            <div id="action-plan" class="tab-pane hidden">
+                <h2 class="section-title">Kế Hoạch Triển Khai Sprint 30 Ngày</h2>
+                <div class="card p-6">
+                    <div class="gantt-container">
+                        <div></div>
+                        <div class="gantt-header"><div>Tuần 1</div><div>Tuần 2</div><div>Tuần 3</div><div>Tuần 4</div></div>
+                        <div class="gantt-task-name">R&D</div>
+                        <div class="gantt-row"><div class="gantt-bar interactive-card" data-title="Tuần 1: Nghiên cứu & Phát triển" data-content="<strong>Hành động:</strong> Chọn duy nhất một loại nguyên liệu được mệnh danh là 'Nữ hoàng hương thơm': <strong>Arabica Cầu Đất, sơ chế ướt (Fully Washed)</strong>.<br><strong>Công thức:</strong> Thử nghiệm profile rang 'Bung Tỏa Hương' (Fast & Light) để khóa lại các hợp chất hương thơm dễ bay hơi nhất. Mục tiêu là ly cà phê có body mỏng, trong như trà, acid sáng rực và hương hoa quả rõ ràng.">Chọn & Test Rang</div></div>
+                        <div class="gantt-task-name">Sản Xuất</div>
+                        <div class="gantt-row"><div></div><div class="gantt-bar interactive-card" style="grid-column: 2 / span 1;" data-title="Tuần 2: Sản xuất" data-content="<strong>Hành động:</strong> Rang một mẻ nhỏ (3-5kg) theo đúng công thức 'Bung Tỏa Hương'. Đóng gói vào bao bì đã thiết kế.">Rang & Đóng Gói</div></div>
+                        <div class="gantt-task-name">Marketing</div>
+                        <div class="gantt-row"><div></div><div class="gantt-bar interactive-card" style="grid-column: 2 / span 2;" data-title="Tuần 2-3: Marketing & Truyền thông" data-content="<strong>Tuần 2:</strong> Viết lại mô tả sản phẩm trên website với tên gọi 'Cầu Đất Aromatico' hoặc 'Signature Scent: Floral & Tea'. Chụp ảnh sản phẩm mới với concept trong trẻo, tự nhiên.<br><strong>Tuần 3:</strong> Đưa sản phẩm lên trang chủ với nhãn 'PHIÊN BẢN GIỚI HẠN'. Gửi email cho khách hàng cũ với tiêu đề: '[Tên thương hiệu] Mời bạn thử mẻ rang thơm nhất từ trước đến nay.'">Xây dựng câu chuyện & Ra mắt</div></div>
+                        <div class="gantt-task-name">Đo lường</div>
+                        <div class="gantt-row"><div></div><div></div><div></div><div class="gantt-bar interactive-card" style="grid-column: 4 / span 1;" data-title="Tuần 4: Đo lường & Lắng nghe" data-content="<strong>Hành động:</strong> Với những đơn hàng mua sản phẩm mới, sau khoảng 1 tuần, hãy gửi một email cá nhân hỏi: 'Chào bạn, bạn đã thử cà phê Aromatico chưa? Bạn có cảm nhận được hương hoa và trà mà chúng tôi mô tả không?'.<br><strong>Phân tích:</strong> Sản phẩm có bán được không? Phản hồi của khách hàng thế nào? Dựa vào đây để quyết định có nên biến nó thành sản phẩm thường trực hay không.">Thu thập Feedback</div></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Analysis & Process -->
+            <div id="analysis" class="tab-pane hidden">
+                <h2 class="section-title">Phân Tích & Quy Trình</h2>
+                <div class="grid grid-cols-1 lg:grid-cols-5 gap-8">
+                    <div class="lg:col-span-3 card p-6">
+                        <h3 class="font-bold text-xl mb-4 text-center text-[#6f4e37]">So Sánh Các Phương Pháp Pha Chế</h3>
+                        <canvas id="brewingMethodsChart"></canvas>
+                    </div>
+                    <div class="lg:col-span-2 card p-6">
+                        <h3 class="font-bold text-xl mb-4 text-center text-[#6f4e37]">Các Nhà Rang Xay Nổi Bật</h3>
+                        <ul class="space-y-3">
+                            <li class="flex items-center gap-4 p-3 bg-gray-50 rounded-lg interactive-card" data-title="XLIII Coffee (43 Factory)" data-content="<strong>Địa điểm:</strong> Đà Nẵng, TP.HCM.<br><strong>Trọng tâm:</strong> Hạt nhập khẩu siêu cao cấp, rang rất nhạt, tập trung vào trải nghiệm nguyên bản.<br><strong>Điểm mạnh:</strong> Blog chuyên sâu, không gian trải nghiệm cao cấp, định vị thương hiệu mạnh.">
+                                <i class="ph-bold ph-crown-simple text-2xl text-yellow-500"></i><div><p class="font-semibold">XLIII Coffee</p><p class="text-sm text-gray-500">Hạt nhập khẩu siêu cao cấp</p></div>
+                            </li>
+                            <li class="flex items-center gap-4 p-3 bg-gray-50 rounded-lg interactive-card" data-title="The Married Beans" data-content="<strong>Địa điểm:</strong> Đà Lạt.<br><strong>Trọng tâm:</strong> Tôn vinh Arabica Việt Nam từ Cầu Đất, K'ho.<br><strong>Điểm mạnh:</strong> Hợp tác bền vững với nông dân địa phương, câu chuyện nguồn gốc rõ ràng, bán hàng đa kênh.">
+                                <i class="ph-bold ph-mountains text-2xl text-green-600"></i><div><p class="font-semibold">The Married Beans</p><p class="text-sm text-gray-500">Tôn vinh Arabica Việt Nam</p></div>
+                            </li>
+                            <li class="flex items-center gap-4 p-3 bg-gray-50 rounded-lg interactive-card" data-title="Visty.vn" data-content="<strong>Địa điểm:</strong> Hà Nội.<br><strong>Trọng tâm:</strong> Đa dạng hạt nhập khẩu và Việt Nam, tập trung vào giáo dục người tiêu dùng.<br><strong>Điểm mạnh:</strong> Blog, YouTube rất tích cực, nhiều nội dung hướng dẫn, tiếp cận người mới bắt đầu tốt.">
+                                <i class="ph-bold ph-book-open-text text-2xl text-blue-600"></i><div><p class="font-semibold">Visty.vn</p><p class="text-sm text-gray-500">Tập trung vào giáo dục</p></div>
+                            </li>
+                             <li class="flex items-center gap-4 p-3 bg-gray-50 rounded-lg interactive-card" data-title="Lacàph" data-content="<strong>Địa điểm:</strong> TP.HCM.<br><strong>Trọng tâm:</strong> Kể câu chuyện cà phê Việt Nam qua các sản phẩm được tuyển chọn kỹ lưỡng.<br><strong>Điểm mạnh:</strong> Tổ chức workshop, xuất bản sách về cà phê Việt Nam, không gian trải nghiệm độc đáo.">
+                                <i class="ph-bold ph-pen-nib text-2xl text-purple-600"></i><div><p class="font-semibold">Lacàph</p><p class="text-sm text-gray-500">Kể chuyện cà phê Việt</p></div>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="card p-8 mt-8">
+                    <h3 class="font-bold text-xl mb-6 text-center text-[#6f4e37]">Flowchart Quy Trình Rang "Bung Tỏa Hương"</h3>
+                    <div class="flowchart-container">
+                        <div class="flowchart-step interactive-card" data-title="Bước 1: Sạc Hạt (Charge)" data-content="Nhiệt độ sạc (Charge Temp) tăng nhẹ so với bình thường, khoảng <strong>195-200°C</strong>. Việc này tạo ra một cú sốc nhiệt ban đầu, giúp hạt phát triển nhanh hơn."><strong>1. Sạc Hạt</strong><p>195-200°C</p></div>
+                        <i class="ph-bold ph-caret-right flowchart-arrow"></i>
+                        <div class="flowchart-step interactive-card" data-title="Bước 2: Sấy (Drying)" data-content="Giai đoạn sấy được rút ngắn, cố gắng kết thúc giai đoạn hạt chuyển vàng trong khoảng <strong>4 phút</strong>."><strong>2. Sấy</strong><p>~4 phút</p></div>
+                        <i class="ph-bold ph-caret-right flowchart-arrow"></i>
+                        <div class="flowchart-step interactive-card" data-title="Bước 3: Giai đoạn Maillard" data-content="Đây là giai đoạn caramen hóa. Cần đi qua giai đoạn này <strong>nhanh hơn bình thường</strong>. Đừng để hạt quá sẫm màu để giữ lại các acid hữu cơ phức tạp."><strong>3. Maillard</strong><p>Nhanh</p></div>
+                        <i class="ph-bold ph-caret-right flowchart-arrow"></i>
+                        <div class="flowchart-step interactive-card" data-title="Bước 4: Phát triển (Development)" data-content="Đây là ĐIỂM MẤU CHỐT. Sau tiếng nổ đầu tiên (First Crack), chỉ phát triển trong thời gian rất ngắn, khoảng <strong>12-14%</strong> tổng thời gian rang (tương đương 1 phút - 1 phút 20 giây)."><strong>4. Phát Triển</strong><p>12-14%</p></div>
+                        <i class="ph-bold ph-caret-right flowchart-arrow"></i>
+                        <div class="flowchart-step interactive-card" data-title="Bước 5: Kết Thúc (Drop)" data-content="Nhiệt độ kết thúc (Drop Temp) thấp hơn đáng kể so với cách rang cũ. Dừng mẻ rang ở khoảng <strong>198-201°C</strong>. Hạt cà phê lúc này sẽ có màu nâu sáng (cinnamon)."><strong>5. Kết Thúc</strong><p>~198-201°C</p></div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Modal Structure -->
+    <div id="infoModal" class="modal">
+        <div class="modal-content">
+            <span class="modal-close">&times;</span>
+            <h2 id="modalTitle" class="text-2xl font-bold text-[#6f4e37] mb-4"></h2>
+            <div id="modalBody" class="text-base leading-relaxed"></div>
+        </div>
+    </div>
+
+    <script>
+        // Tab functionality
+        const tabNav = document.getElementById('tab-nav');
+        const tabPanes = document.querySelectorAll('.tab-pane');
+
+        tabNav.addEventListener('click', (e) => {
+            const tabButton = e.target.closest('.tab-btn');
+            if (tabButton) {
+                tabNav.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('tab-active'));
+                tabPanes.forEach(pane => {
+                    pane.classList.add('hidden');
+                    pane.classList.remove('active');
+                });
+                
+                tabButton.classList.add('tab-active');
+                const tabId = tabButton.getAttribute('data-tab');
+                const activePane = document.getElementById(tabId);
+                activePane.classList.remove('hidden');
+                activePane.classList.add('active');
+            }
+        });
+
+        // Modal functionality
+        const modal = document.getElementById('infoModal');
+        const modalTitle = document.getElementById('modalTitle');
+        const modalBody = document.getElementById('modalBody');
+        const closeModalBtn = document.querySelector('.modal-close');
+
+        function showModal(title, content) {
+            modalTitle.innerHTML = title;
+            modalBody.innerHTML = content;
+            modal.style.display = "block";
+        }
+
+        closeModalBtn.onclick = () => {
+            modal.style.display = "none";
+        }
+
+        window.onclick = (event) => {
+            if (event.target == modal) {
+                modal.style.display = "none";
+            }
+        }
+
+        document.querySelectorAll('.interactive-card').forEach(card => {
+            card.addEventListener('click', () => {
+                const title = card.getAttribute('data-title');
+                const content = card.getAttribute('data-content');
+                if (title && content) {
+                    showModal(title, content);
+                }
+            });
+        });
+
+        // Chart.js implementation
+        let charts = {};
+        function createChart(ctx, config) {
+            if (!ctx) return;
+            if (charts[ctx.id]) {
+                charts[ctx.id].destroy();
+            }
+            charts[ctx.id] = new Chart(ctx, config);
+        }
+
+        function renderCharts() {
+            const priceCtx = document.getElementById('coffeePriceChart');
+            if (priceCtx) {
+                createChart(priceCtx, {
+                    type: 'bar',
+                    data: {
+                        labels: ['Arabica Cầu Đất', 'Fine Robusta VN', 'Ethiopia', 'Colombia'],
+                        datasets: [{
+                            label: 'Giá Trung Bình (VND)',
+                            data: [215000, 135000, 220000, 497000],
+                            backgroundColor: ['#a67c52', '#c8a27c', '#6f4e37', '#8d5b4c'],
+                            borderRadius: 8,
+                            borderWidth: 0
+                        }]
+                    },
+                    options: {
+                        indexAxis: 'y', responsive: true, plugins: { legend: { display: false } },
+                        scales: { x: { beginAtZero: true, ticks: { callback: value => new Intl.NumberFormat('vi-VN').format(value) } } }
+                    }
+                });
+            }
+
+            const channelsCtx = document.getElementById('channelsChart');
+            if (channelsCtx) {
+                createChart(channelsCtx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Website/MXH', 'TMĐT (Shopee)', 'Tại quán/Xưởng'],
+                        datasets: [{ data: [50, 30, 20], backgroundColor: ['#6f4e37', '#a67c52', '#d4bda5'], borderColor: '#fff', borderWidth: 4 }]
+                    },
+                    options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+                });
+            }
+            
+            const brewingCtx = document.getElementById('brewingMethodsChart');
+            if (brewingCtx) {
+                createChart(brewingCtx, {
+                    type: 'radar',
+                    data: {
+                        labels: ['Độ khó', 'Độ trong', 'Đậm đà', 'Linh hoạt', 'Thời gian'],
+                        datasets: [
+                            { label: 'Pour-Over', data: [4, 5, 2, 3, 4], backgroundColor: 'rgba(166, 124, 82, 0.2)', borderColor: '#a67c52' },
+                            { label: 'AeroPress', data: [2, 4, 4, 5, 2], backgroundColor: 'rgba(111, 78, 55, 0.2)', borderColor: '#6f4e37' },
+                            { label: 'French Press', data: [1, 2, 5, 2, 3], backgroundColor: 'rgba(212, 189, 165, 0.3)', borderColor: '#d4bda5' }
+                        ]
+                    },
+                    options: { responsive: true, scales: { r: { suggestedMin: 0, suggestedMax: 5 } }, plugins: { legend: { position: 'bottom' } } }
+                });
+            }
+        }
+        
+        renderCharts();
+    </script>
+
+</body>
+</html>
